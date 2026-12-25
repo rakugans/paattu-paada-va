@@ -216,10 +216,19 @@ async function api(method, path, body) {
 }
 
 /* ---------- speakers (Spotify Connect devices) ---------- */
+async function getDevices() {
+  for (let i = 0; i < 4; i++) {
+    const r = await api("GET", "/me/player/devices");
+    if (!r.ok) throw new Error("devices " + r.status);
+    const list = (await r.json()).devices || [];
+    if (list.length) return list;
+    await new Promise(res => setTimeout(res, 1200));
+  }
+  return [];
+}
+
 async function pickDevice(force) {
-  const r = await api("GET", "/me/player/devices");
-  if (!r.ok) throw new Error("devices " + r.status);
-  const list = (await r.json()).devices || [];
+  const list = await getDevices();
   const saved = store.get("device");
   if (!force) {
     if (saved && list.some(d => d.id === saved)) return saved;
@@ -227,8 +236,10 @@ async function pickDevice(force) {
     if (active) { store.set("device", active.id); return active.id; }
   }
   if (!list.length) {
-    problem("No Spotify speaker found",
-      "Open the Spotify app on this phone (or on a laptop or speaker), play any song for a moment, then come back and try again.");
+    const retry = currentUri ? () => playUri(currentUri) : ready;
+    screen({ status: "Spotify is asleep",
+      hint: "Open Spotify, start any song and leave it playing. Then come back here and tap Try again. The card's song replaces it.",
+      tools: true, buttons: [["Open Spotify", () => { location.href = "spotify://"; }, "big"], ["Try again", retry, "ghost"]] });
     return null;
   }
   screen({ status: "Where should the music play?", hint: "Choose a speaker.", devices: list, tools: false });
@@ -264,7 +275,6 @@ function trackFrom(text) {
 }
 
 async function startScan() {
-  if (playing) { await togglePause(); }
   screen({ status: "Point the camera at the QR code", camera: true, buttons: [["Cancel", () => { stopScan(); currentUri ? nowPlaying() : ready(); }, "ghost"]] });
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
