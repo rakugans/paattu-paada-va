@@ -120,6 +120,8 @@
 const CLIENT_ID = "adfa6be413ea4c4caf205e66175fa591";
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
 const SCOPES = "user-modify-playback-state user-read-playback-state";
+const VERSION = "v5";
+const diag = {};
 const $ = id => document.getElementById(id);
 const store = {
   get: k => { try { return localStorage.getItem("pp_" + k); } catch { return null; } },
@@ -162,7 +164,8 @@ function welcome() {
 
 function ready(msg) {
   screen({ status: msg || "Ready", hint: "Scan a card to start the song.",
-           buttons: [["Scan card", startScan, "big"]], tools: true });
+           buttons: [["Scan card", startScan, "big"]], tools: true, setup: true });
+  $("setup").textContent = VERSION;
 }
 
 function nowPlaying() {
@@ -219,16 +222,42 @@ async function api(method, path, body) {
 async function getDevices() {
   for (let i = 0; i < 4; i++) {
     const r = await api("GET", "/me/player/devices");
-    if (!r.ok) throw new Error("devices " + r.status);
+    diag.devices = r.status;
+    if (!r.ok) { diag.devicesText = (await r.text()).slice(0, 120); throw new Error("devices " + r.status); }
     const list = (await r.json()).devices || [];
+    diag.count = list.length;
     if (list.length) return list;
     await new Promise(res => setTimeout(res, 1200));
   }
   return [];
 }
 
+async function activeFromPlayer() {
+  try {
+    const r = await api("GET", "/me/player");
+    diag.player = r.status;
+    if (r.status === 200) { const j = await r.json(); if (j && j.device && j.device.id) return [j.device]; }
+  } catch {}
+  return [];
+}
+
+async function accountName() {
+  try { const r = await api("GET", "/me"); if (r.ok) { const j = await r.json(); return j.display_name || j.id || ""; } } catch {}
+  return "";
+}
+
+let asleep = false;
+
+function showDiag() {
+  const parts = [VERSION, "devices " + diag.devices + "/" + diag.count, "player " + diag.player, "play " + diag.play];
+  if (diag.playText) parts.push(diag.playText.replace(/\s+/g, " "));
+  $("setup").textContent = parts.join(" · ");
+  $("setup").hidden = false;
+}
+
 async function pickDevice(force) {
-  const list = await getDevices();
+  let list = await getDevices();
+  if (!list.length) list = await activeFromPlayer();
   const saved = store.get("device");
   if (!force) {
     if (saved && list.some(d => d.id === saved)) return saved;
@@ -236,12 +265,16 @@ async function pickDevice(force) {
     if (active) { store.set("device", active.id); return active.id; }
   }
   if (!list.length) {
-    const retry = currentUri ? () => playUri(currentUri) : ready;
+    asleep = true;
+    const who = await accountName();
+    const retry = () => currentUri ? playUri(currentUri) : ready();
     screen({ status: "Spotify is asleep",
-      hint: "Open Spotify, start any song and leave it playing. Then come back here and tap Try again. The card's song replaces it.",
+      hint: "Open Spotify, start any song and leave it playing, then come back here. The card's song replaces it." +
+            (who ? " Spotify on this phone must be logged in as \u201C" + who + "\u201D." : ""),
       tools: true, buttons: [["Open Spotify", () => { location.href = "spotify://"; }, "big"], ["Try again", retry, "ghost"]] });
     return null;
   }
+  asleep = false;
   screen({ status: "Where should the music play?", hint: "Choose a speaker.", devices: list, tools: false });
   return null;
 }
@@ -249,7 +282,17 @@ async function pickDevice(force) {
 /* ---------- playback ---------- */
 async function playUri(uri) {
   currentUri = uri;
-  const device = await pickDevice(false);
+  screen({ status: "Looking for Spotify\u2026", hint: "One moment." });
+  let device = await pickDevice(false);
+  if (!device && asleep) {
+    // last try: play on whatever Spotify device is active, without naming it
+    const r = await api("PUT", "/me/player/play", { uris: [uri], position_ms: $("skipIntro").checked ? 30000 : 0 });
+    diag.play = r.status;
+    if (r.ok || r.status === 202) { asleep = false; playing = true; keepAwake(); return nowPlaying(); }
+    try { diag.playText = (await r.text()).slice(0, 120); } catch {}
+    showDiag();
+    return;
+  }
   if (!device) return;
   const pos = $("skipIntro").checked ? 30000 : 0;
   const r = await api("PUT", "/me/player/play?device_id=" + encodeURIComponent(device), { uris: [uri], position_ms: pos });
@@ -335,7 +378,12 @@ $("skipIntro").checked = store.get("skip") === "1";
 $("skipIntro").onchange = e => store.set("skip", e.target.checked ? "1" : "0");
 $("changeDevice").onclick = async () => { store.del("device"); const id = await pickDevice(true); if (id) ready(); };
 $("logout").onclick = () => { ["token", "refresh", "exp", "device"].forEach(store.del); playing = false; welcome(); };
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && playing) keepAwake(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (playing) keepAwake();
+  if (asleep && currentUri) setTimeout(() => playUri(currentUri), 800);
+});
+window.addEventListener("pageshow", e => { if (e.persisted && asleep && currentUri) setTimeout(() => playUri(currentUri), 800); });
 
 /* ---------- start ---------- */
 (async () => {
