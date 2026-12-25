@@ -258,7 +258,8 @@ function replay() { if (currentUri) playUri(currentUri); }
 
 /* ---------- scanning ---------- */
 function trackFrom(text) {
-  const m = String(text).match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/) || String(text).match(/spotify:track:([A-Za-z0-9]{22})/);
+  const t = String(text);
+  const m = t.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/) || t.match(/spotify:track:([A-Za-z0-9]{22})/) || t.match(/[?&]t=([A-Za-z0-9]{22})/);
   return m ? "spotify:track:" + m[1] : null;
 }
 
@@ -272,23 +273,31 @@ async function startScan() {
   }
   const video = $("video"); video.srcObject = stream; await video.play();
   scanning = true;
-  const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+  let detector = null;
+  try {
+    if ("BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("qr_code"))
+      detector = new BarcodeDetector({ formats: ["qr_code"] });
+  } catch { detector = null; }
   const canvas = $("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let frame = 0;
   const tick = async () => {
     if (!scanning) return;
+    frame++;
     let text = null;
-    if (video.readyState >= 2) {
-      try {
-        if (detector) { const codes = await detector.detect(video); if (codes.length) text = codes[0].rawValue; }
-        else {
-          const w = video.videoWidth, h = video.videoHeight, s = Math.min(w, h, 720) / Math.min(w, h);
-          canvas.width = Math.round(w * s); canvas.height = Math.round(h * s);
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-          if (code) text = code.data;
-        }
-      } catch {}
+    if (video.readyState >= 2 && video.videoWidth) {
+      if (detector) {
+        try { const codes = await detector.detect(video); if (codes.length) text = codes[0].rawValue; } catch { detector = null; }
+      }
+      if (!text && typeof jsQR === "function") {
+        const w = video.videoWidth, h = video.videoHeight, side = Math.min(w, h);
+        const crop = frame % 2 ? side : Math.round(side * 0.6);          // alternate full view and centre zoom
+        const out = Math.min(crop, 640);
+        canvas.width = out; canvas.height = out;
+        ctx.drawImage(video, (w - crop) / 2, (h - crop) / 2, crop, crop, 0, 0, out, out);
+        const img = ctx.getImageData(0, 0, out, out);
+        const code = jsQR(img.data, out, out, { inversionAttempts: "attemptBoth" });
+        if (code && code.data) text = code.data;
+      }
     }
     if (text) {
       stopScan();
@@ -297,7 +306,7 @@ async function startScan() {
       if (!uri) return problem("This card has no song link yet", "It looks like a test card. Try another card.", startScan);
       return playUri(uri);
     }
-    requestAnimationFrame(tick);
+    setTimeout(() => requestAnimationFrame(tick), 60);
   };
   requestAnimationFrame(tick);
 }
@@ -321,6 +330,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 /* ---------- start ---------- */
 (async () => {
   const params = new URLSearchParams(location.search);
+  const fromCard = trackFrom(location.href);
+  if (fromCard) { store.set("pending", fromCard); history.replaceState(null, "", REDIRECT); }
   if (params.get("code")) {
     try { await tokenRequest({ grant_type: "authorization_code", code: params.get("code"), redirect_uri: REDIRECT, code_verifier: store.get("verifier") }); }
     catch (e) { history.replaceState(null, "", REDIRECT); return problem("Spotify login failed", "Check that the Redirect URI below is added in your Spotify app, then connect again.", welcome); }
@@ -329,7 +340,10 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
     history.replaceState(null, "", REDIRECT);
     return welcome();
   }
-  store.get("refresh") ? ready() : welcome();
+  if (!store.get("refresh")) return welcome();
+  const pending = store.get("pending");
+  if (pending) { store.del("pending"); try { await playUri(pending); } catch { problem("Could not start the song", "Check your internet connection and try again.", () => playUri(pending)); } }
+  else ready();
 })();
 </script>
 </body>
