@@ -120,7 +120,7 @@
 const CLIENT_ID = "adfa6be413ea4c4caf205e66175fa591";
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
 const SCOPES = "user-modify-playback-state user-read-playback-state";
-const VERSION = "v6";
+const VERSION = "v7";
 const diag = {};
 const $ = id => document.getElementById(id);
 const store = {
@@ -242,7 +242,7 @@ async function activeFromPlayer() {
 }
 
 async function accountName() {
-  try { const r = await api("GET", "/me"); if (r.ok) { const j = await r.json(); return j.display_name || j.id || ""; } } catch {}
+  try { const r = await api("GET", "/me"); if (r.ok) { const j = await r.json(); diag.user = j.id; return (j.display_name || "") + (j.id ? " (" + (j.email ? j.email + ", " : "") + "ID " + j.id + ")" : ""); } } catch {}
   return "";
 }
 
