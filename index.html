@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E1B18">
+<title>Paattu Paada Va</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎞️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+  :root {
+    --magenta: #D81B60; --orange: #F4511E; --gold: #FFB300;
+    --film: #1E1B18; --paper: #F7F0E1; --ink: #2A2420;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Baloo Thambi 2', 'Noto Sans Tamil', 'Tamil Sangam MN', system-ui, sans-serif;
+    color: #fff; background: var(--film);
+    display: flex; flex-direction: column; min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* film perforations top and bottom */
+  .strip { height: calc(30px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
+    background: var(--film); display: flex; justify-content: space-around; align-items: center; flex: none; }
+  .strip.bottom { height: calc(30px + env(safe-area-inset-bottom, 0px)); padding: 0 0 env(safe-area-inset-bottom, 0px); }
+  .strip i { width: 16px; height: 11px; border-radius: 3px; background: var(--paper); opacity: .9; }
+  main {
+    flex: 1; position: relative; overflow: hidden;
+    background: linear-gradient(150deg, var(--magenta) 0%, var(--orange) 50%, var(--gold) 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 22px; text-align: center; gap: 22px;
+  }
+  .title { line-height: 1; }
+  .title .ta { font-size: clamp(38px, 11vw, 60px); font-weight: 800; letter-spacing: .5px; text-shadow: 0 3px 0 rgba(0,0,0,.18); }
+  .title .en { font-size: 15px; font-weight: 500; opacity: .85; margin-top: 8px; letter-spacing: 2px; }
+
+  /* the reel: the one memorable element */
+  .reel { width: min(58vw, 250px); aspect-ratio: 1; position: relative; }
+  .reel svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 18px rgba(0,0,0,.25)); }
+  .reel.spin svg { animation: spin 3.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .reel.spin svg { animation: none; } }
+
+  .status { font-size: 19px; font-weight: 700; min-height: 1.4em; max-width: 30ch; }
+  .hint { font-size: 15px; font-weight: 500; opacity: .92; max-width: 34ch; line-height: 1.45; }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  button {
+    font: inherit; font-weight: 700; font-size: 19px; border: none; cursor: pointer;
+    background: #fff; color: var(--ink); padding: 14px 30px; border-radius: 999px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.2); min-width: 150px;
+  }
+  button.big { font-size: 24px; padding: 18px 46px; }
+  button.ghost { background: rgba(255,255,255,.18); color: #fff; box-shadow: none; border: 2px solid rgba(255,255,255,.7); }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+  button:focus-visible, a:focus-visible, label:focus-within { outline: 3px solid #fff; outline-offset: 3px; }
+
+  .camera { width: min(84vw, 360px); aspect-ratio: 1; border-radius: 14px; overflow: hidden; position: relative;
+    background: #000; border: 4px solid #fff; }
+  .camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .camera::after { content: ""; position: absolute; inset: 18%; border: 3px dashed rgba(255,255,255,.85); border-radius: 10px; }
+
+  .devices { display: flex; flex-direction: column; gap: 10px; width: min(84vw, 340px); }
+  .devices button { width: 100%; }
+
+  footer.tools { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; font-size: 15px; font-weight: 500; }
+  footer.tools a, footer.tools label { color: #fff; opacity: .9; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  footer.tools label { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  footer.tools input { width: 18px; height: 18px; accent-color: var(--film); }
+  .small { font-size: 12px; opacity: .85; word-break: break-all; max-width: 36ch; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<main>
+  <div class="title">
+    <div class="ta">பாட்டு பாட வா</div>
+    <div class="en">Paattu Paada Va</div>
+  </div>
+
+  <div class="reel" id="reel" aria-hidden="true">
+    <svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="96" fill="#1E1B18"/>
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#F7F0E1" stroke-opacity=".25" stroke-width="2"/>
+      <g fill="#F7F0E1">
+        <circle cx="100" cy="46" r="22"/><circle cx="146.8" cy="73" r="22"/><circle cx="146.8" cy="127" r="22"/>
+        <circle cx="100" cy="154" r="22"/><circle cx="53.2" cy="127" r="22"/><circle cx="53.2" cy="73" r="22"/>
+      </g>
+      <circle cx="100" cy="100" r="16" fill="#FFB300"/>
+      <circle cx="100" cy="100" r="6" fill="#1E1B18"/>
+    </svg>
+  </div>
+
+  <div class="camera" id="camera" hidden><video id="video" playsinline muted></video></div>
+  <canvas id="canvas" hidden></canvas>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div class="hint" id="hint"></div>
+  <div class="devices" id="devices" hidden></div>
+
+  <div class="buttons" id="buttons"></div>
+
+  <footer class="tools" id="tools" hidden>
+    <label><input type="checkbox" id="skipIntro"> Start 30 s in</label>
+    <a id="changeDevice">Change speaker</a>
+    <a id="logout">Log out</a>
+  </footer>
+  <div class="small" id="setup" hidden></div>
+</main>
+
+<div class="strip bottom" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<script>
+const CLIENT_ID = "adfa6be413ea4c4caf205e66175fa591";
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, "");
+const SCOPES = "user-modify-playback-state user-read-playback-state";
+const $ = id => document.getElementById(id);
+const store = {
+  get: k => { try { return localStorage.getItem("pp_" + k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem("pp_" + k, v); } catch {} },
+  del: k => { try { localStorage.removeItem("pp_" + k); } catch {} },
+};
+let currentUri = null, playing = false, stream = null, scanning = false, wakeLock = null;
+
+/* ---------- screens ---------- */
+function screen({ status = "", hint = "", buttons = [], spin = false, camera = false, tools = false, devices = null, setup = false }) {
+  $("status").textContent = status;
+  $("hint").textContent = hint;
+  $("reel").hidden = camera || !!devices;
+  $("reel").classList.toggle("spin", spin);
+  $("camera").hidden = !camera;
+  $("tools").hidden = !tools;
+  $("setup").hidden = !setup;
+  const d = $("devices");
+  d.hidden = !devices; d.innerHTML = "";
+  if (devices) devices.forEach(dev => {
+    const b = document.createElement("button");
+    b.textContent = dev.name;
+    b.onclick = () => { store.set("device", dev.id); ready(); };
+    d.appendChild(b);
+  });
+  const box = $("buttons"); box.innerHTML = "";
+  buttons.forEach(([label, fn, cls]) => {
+    const b = document.createElement("button");
+    b.textContent = label; if (cls) b.className = cls; b.onclick = fn;
+    box.appendChild(b);
+  });
+}
+
+function welcome() {
+  $("setup").textContent = "Spotify Redirect URI for this page: " + REDIRECT;
+  screen({ status: "Play Tamil songs from your cards",
+           hint: "Connect your Spotify Premium account once. The song plays in Spotify, but this screen never shows its name.",
+           buttons: [["Connect Spotify", login, "big"]], setup: true });
+}
+
+function ready(msg) {
+  screen({ status: msg || "Ready", hint: "Scan a card to start the song.",
+           buttons: [["Scan card", startScan, "big"]], tools: true });
+}
+
+function nowPlaying() {
+  screen({ status: playing ? "Playing…" : "Paused", hint: "Guess the year, then flip the card.", spin: playing, tools: true,
+           buttons: [[playing ? "Pause" : "Play", togglePause], ["Replay", replay, "ghost"], ["Next card", startScan, "ghost"]] });
+}
+
+function problem(status, hint, retry) {
+  screen({ status, hint, tools: true, buttons: [["Try again", retry || ready, "big"]] });
+}
+
+/* ---------- Spotify login (PKCE, no secret needed) ---------- */
+function b64url(bytes) { return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+
+async function login() {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(64)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  store.set("verifier", verifier);
+  location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+    client_id: CLIENT_ID, response_type: "code", redirect_uri: REDIRECT, scope: SCOPES,
+    code_challenge_method: "S256", code_challenge: challenge });
+}
+
+async function tokenRequest(params) {
+  const r = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: CLIENT_ID, ...params }) });
+  if (!r.ok) throw new Error("login " + r.status + " " + await r.text());
+  const j = await r.json();
+  store.set("token", j.access_token);
+  store.set("exp", String(Date.now() + (j.expires_in - 60) * 1000));
+  if (j.refresh_token) store.set("refresh", j.refresh_token);
+}
+
+async function token() {
+  if (Date.now() > Number(store.get("exp") || 0)) {
+    if (!store.get("refresh")) throw new Error("not logged in");
+    await tokenRequest({ grant_type: "refresh_token", refresh_token: store.get("refresh") });
+  }
+  return store.get("token");
+}
+
+async function api(method, path, body) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch("https://api.spotify.com/v1" + path, {
+      method, headers: { Authorization: "Bearer " + await token(), "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 401 && attempt === 0) { store.set("exp", "0"); continue; }
+    return r;
+  }
+}
+
+/* ---------- speakers (Spotify Connect devices) ---------- */
+async function pickDevice(force) {
+  const r = await api("GET", "/me/player/devices");
+  if (!r.ok) throw new Error("devices " + r.status);
+  const list = (await r.json()).devices || [];
+  const saved = store.get("device");
+  if (!force) {
+    if (saved && list.some(d => d.id === saved)) return saved;
+    const active = list.find(d => d.is_active) || (list.length === 1 ? list[0] : null);
+    if (active) { store.set("device", active.id); return active.id; }
+  }
+  if (!list.length) {
+    problem("No Spotify speaker found",
+      "Open the Spotify app on this phone (or on a laptop or speaker), play any song for a moment, then come back and try again.");
+    return null;
+  }
+  screen({ status: "Where should the music play?", hint: "Choose a speaker.", devices: list, tools: false });
+  return null;
+}
+
+/* ---------- playback ---------- */
+async function playUri(uri) {
+  currentUri = uri;
+  const device = await pickDevice(false);
+  if (!device) return;
+  const pos = $("skipIntro").checked ? 30000 : 0;
+  const r = await api("PUT", "/me/player/play?device_id=" + encodeURIComponent(device), { uris: [uri], position_ms: pos });
+  if (r.status === 404) { store.del("device"); return problem("Speaker not reachable", "Open Spotify on your speaker or phone again, then try again.", () => playUri(uri)); }
+  if (r.status === 403) return problem("Spotify refused to play", "This needs Spotify Premium on the logged-in account.");
+  if (!r.ok && r.status !== 202) return problem("Could not start the song", "Spotify answered " + r.status + ". Try again.", () => playUri(uri));
+  playing = true; keepAwake(); nowPlaying();
+}
+
+async function togglePause() {
+  const device = store.get("device"); const q = device ? "?device_id=" + encodeURIComponent(device) : "";
+  const r = await api("PUT", playing ? "/me/player/pause" + q : "/me/player/play" + q);
+  if (r.ok || r.status === 202) { playing = !playing; nowPlaying(); }
+}
+
+function replay() { if (currentUri) playUri(currentUri); }
+
+/* ---------- scanning ---------- */
+function trackFrom(text) {
+  const m = String(text).match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/) || String(text).match(/spotify:track:([A-Za-z0-9]{22})/);
+  return m ? "spotify:track:" + m[1] : null;
+}
+
+async function startScan() {
+  if (playing) { await togglePause(); }
+  screen({ status: "Point the camera at the QR code", camera: true, buttons: [["Cancel", () => { stopScan(); currentUri ? nowPlaying() : ready(); }, "ghost"]] });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+  } catch (e) {
+    return problem("Camera blocked", "Allow camera access for this page in your browser settings, then try again.", startScan);
+  }
+  const video = $("video"); video.srcObject = stream; await video.play();
+  scanning = true;
+  const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+  const canvas = $("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const tick = async () => {
+    if (!scanning) return;
+    let text = null;
+    if (video.readyState >= 2) {
+      try {
+        if (detector) { const codes = await detector.detect(video); if (codes.length) text = codes[0].rawValue; }
+        else {
+          const w = video.videoWidth, h = video.videoHeight, s = Math.min(w, h, 720) / Math.min(w, h);
+          canvas.width = Math.round(w * s); canvas.height = Math.round(h * s);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+          if (code) text = code.data;
+        }
+      } catch {}
+    }
+    if (text) {
+      stopScan();
+      if (navigator.vibrate) navigator.vibrate(60);
+      const uri = trackFrom(text);
+      if (!uri) return problem("This card has no song link yet", "It looks like a test card. Try another card.", startScan);
+      return playUri(uri);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function stopScan() {
+  scanning = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+}
+
+async function keepAwake() {
+  try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.onrelease = () => wakeLock = null; } } catch {}
+}
+
+/* ---------- tools ---------- */
+$("skipIntro").checked = store.get("skip") === "1";
+$("skipIntro").onchange = e => store.set("skip", e.target.checked ? "1" : "0");
+$("changeDevice").onclick = async () => { store.del("device"); const id = await pickDevice(true); if (id) ready(); };
+$("logout").onclick = () => { ["token", "refresh", "exp", "device"].forEach(store.del); playing = false; welcome(); };
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && playing) keepAwake(); });
+
+/* ---------- start ---------- */
+(async () => {
+  const params = new URLSearchParams(location.search);
+  if (params.get("code")) {
+    try { await tokenRequest({ grant_type: "authorization_code", code: params.get("code"), redirect_uri: REDIRECT, code_verifier: store.get("verifier") }); }
+    catch (e) { history.replaceState(null, "", REDIRECT); return problem("Spotify login failed", "Check that the Redirect URI below is added in your Spotify app, then connect again.", welcome); }
+    history.replaceState(null, "", REDIRECT);
+  } else if (params.get("error")) {
+    history.replaceState(null, "", REDIRECT);
+    return welcome();
+  }
+  store.get("refresh") ? ready() : welcome();
+})();
+</script>
+</body>
+</html>
